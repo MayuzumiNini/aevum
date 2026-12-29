@@ -12,11 +12,17 @@ async function limited(url,options={},ms=18000){
  }catch(e){throw Error(controller.signal.aborted?'连接超时，请重试':'网络连接失败，请重试')}
  finally{clearTimeout(timer)}
 }
-const api='https://bcergvkohcljkwfdnvxq.supabase.co',pub='PUBLISHABLE',sessionName='aevum.session'
+const api='https://bcergvkohcljkwfdnvxq.supabase.co',pub='sb_publishable_Dd6lSSvXzZgT8DT8pyAvfA_g4BMJPtv',sessionName='aevum.session'
 let session=JSON.parse(sessionStorage.getItem(sessionName)||'null')
 async function requestAuth(path,body){
  const r=await limited(api+'/auth/v1/'+path,{method:'POST',headers:{apikey:pub,'Content-Type':'application/json'},body:JSON.stringify(body)})
- if(!r.ok)throw Error(r.status===429?'请求频繁，请稍后再试':'请检查登录信息或邮件是否已过期')
+ if(!r.ok){
+ const info=await r.json().catch(()=>({}))
+ if(r.status===401)throw Error('网站连接配置异常，请联系维护者，无需重置密码')
+ if(info.error_code==='email_not_confirmed')throw Error('请先确认邮箱')
+ if(info.error_code==='invalid_credentials')throw Error('邮箱或密码不匹配')
+ throw Error(r.status===429?'请求频繁，请稍后再试':'登录服务暂不可用（'+r.status+'）')
+ }
  return r.json()
 }
 async function journalRPC(body){
