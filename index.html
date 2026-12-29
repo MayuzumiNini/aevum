@@ -1,10 +1,21 @@
 <!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Aevum · 登录</title>
 <style>body{margin:0;min-height:100svh;display:grid;place-items:center;background:radial-gradient(at left bottom,#ffe2c4,transparent 67%),linear-gradient(145deg,#faf5ee,#add6f0);font:15px system-ui;color:#17374b}main{width:min(76vw,340px);padding:38px;background:#ffffff59;border:1px solid #fffd;border-radius:25px}h1{font:italic 44px Georgia;margin:0 0 24px}input,button{box-sizing:border-box;width:100%;padding:14px;border:0;border-radius:12px;margin:6px 0;background:#fffc;font:inherit}button{background:#234b65;color:white;cursor:pointer}p{line-height:1.7;font-size:14px}</style>
 <main><h1>Aevum</h1><form id=f><label>邮箱<input id=mail autocomplete=username type=email required></label><label>密码<input type=password id=pass minlength=12 autocomplete=current-password required placeholder="至少 12 位"></label><button>登录手账</button><button type=button id=register style="background:transparent;color:#234b65">首次使用 · 设置密码并验证邮箱</button></form><p id=msg role=status></p></main><script>(async()=>{ 
-const api='https://bcergvkohcljkwfdnvxq.supabase.co',pub='sb_publishable_Dd6lSSvXzZgT8DT8pyAvfA_g4BMJPtv',sessionName='aevum.session'
+const label=document.getElementById('msg'),form=document.getElementById('f')
+function progress(x){label.textContent=x}
+async function limited(url,options={},ms=18000){
+ const controller=new AbortController()
+ const timer=setTimeout(()=>controller.abort(),ms)
+ try{
+ const r=await fetch(url,{...options,signal:controller.signal})
+ return new Response(await r.arrayBuffer(),{status:r.status,headers:r.headers})
+ }catch(e){throw Error(controller.signal.aborted?'连接超时，请重试':'网络连接失败，请重试')}
+ finally{clearTimeout(timer)}
+}
+const api='https://bcergvkohcljkwfdnvxq.supabase.co',pub='PUBLISHABLE',sessionName='aevum.session'
 let session=JSON.parse(sessionStorage.getItem(sessionName)||'null')
 async function requestAuth(path,body){
- const r=await fetch(api+'/auth/v1/'+path,{method:'POST',headers:{apikey:pub,'Content-Type':'application/json'},body:JSON.stringify(body)})
+ const r=await limited(api+'/auth/v1/'+path,{method:'POST',headers:{apikey:pub,'Content-Type':'application/json'},body:JSON.stringify(body)})
  if(!r.ok)throw Error(r.status===429?'请求频繁，请稍后再试':'请检查登录信息或邮件是否已过期')
  return r.json()
 }
@@ -14,25 +25,37 @@ async function journalRPC(body){
  session=await requestAuth('token?grant_type=refresh_token',{refresh_token:session.refresh_token})
  sessionStorage.setItem(sessionName,JSON.stringify(session))
  }
- return fetch(api+'/rest/v1/rpc/aevum_web_sync',{method:'POST',headers:{apikey:pub,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify(body)})
+ return limited(api+'/rest/v1/rpc/aevum_web_sync',{method:'POST',headers:{apikey:pub,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify(body)})
 }
 async function enterJournal(t){
  session=t
- const r=await journalRPC({})
+ progress('正在同步手账…');const r=await journalRPC({})
  if(!r.ok)throw Error('登录已过期或账号无权访问')
  const {bundle,record}=await r.json()
  const key=await crypto.subtle.importKey('raw',Uint8Array.from(bundle.match(/../g),x=>parseInt(x,16)),'AES-GCM',false,['decrypt'])
- const buf=new Uint8Array(await (await fetch('./app.bin',{cache:'no-store'})).arrayBuffer())
- const html=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12))
+ progress('正在打开手账…')
+ const decode=async buf=>new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12)))
+ const asset=await limited('./core.txt')
+ if(!asset.ok)throw Error('手账文件暂不可用，请稍后重试')
+ const html=await decode(Uint8Array.from(atob(await asset.text()),x=>x.charCodeAt(0)))
+ window.loadOCRAssets=async()=>{
+ const r=await limited('./app.bin',{},60000)
+ if(!r.ok)throw Error('截图识别组件下载失败')
+ const full=await decode(new Uint8Array(await r.arrayBuffer()))
+ for(const id of ['ocrLib','ocrWorker']){
+ const start=full.indexOf('id="'+id+'">')+id.length+6
+ document.getElementById(id).textContent=full.slice(start,full.indexOf('</'+'script>',start)).trim()
+ }
+ }
  sessionStorage.setItem(sessionName,JSON.stringify(session))
  if(record&&!localStorage.getItem('aevum2027.v1.dirty')){
  localStorage.setItem('aevum2027.v1',JSON.stringify(record.data));localStorage.setItem('aevum2027.v1.rev',record.rev)
  }
  window.callJournal=journalRPC
- document.open();document.write(new TextDecoder().decode(html));document.close()
+ document.open();document.write(html);document.close()
 }
 async function login(action){
- msg.textContent='正在连接…'
+ progress('正在验证账号…');form.querySelectorAll('button').forEach(b=>b.disabled=true)
  try{
  const email=mail.value.trim(),password=pass.value
  if(action==='signup'){
@@ -40,11 +63,11 @@ async function login(action){
  if(!x.access_token){msg.textContent='请先在邮件中确认邮箱，再回到本页登录。';return}
  await enterJournal(x)
  }else await enterJournal(await requestAuth('token?grant_type=password',{email,password}))
- }catch(e){msg.textContent=e.message}
+ }catch(e){progress(e.message)}finally{form.querySelectorAll('button').forEach(b=>b.disabled=false)}
 }
 f.onsubmit=e=>{e.preventDefault();login('login')}
 register.onclick=()=>{if(f.reportValidity())login('signup')}
 if(location.hash.includes('access_token'))history.replaceState(null,'',location.pathname)
-if(session)enterJournal(session).catch(()=>{msg.textContent='请重新登录'})
+if(session)enterJournal(session).catch(e=>progress(e.message))
 })()
 </script></html>
