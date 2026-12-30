@@ -3,14 +3,24 @@
 <main><h1>Aevum</h1><form id=f><label>邮箱<input id=mail autocomplete=username type=email required></label><label>密码<input type=password id=pass minlength=12 autocomplete=current-password required placeholder="至少 12 位"></label><button>登录手账</button><button type=button id=register style="background:transparent;color:#234b65">首次使用 · 设置密码并验证邮箱</button></form><p id=msg role=status></p></main><script>(async()=>{ 
 const label=document.getElementById('msg'),form=document.getElementById('f')
 function progress(x){label.textContent=x}
-async function limited(url,options={},ms=18000){
- const controller=new AbortController()
- const timer=setTimeout(()=>controller.abort(),ms)
- try{
- const r=await fetch(url,{...options,signal:controller.signal})
- return new Response(await r.arrayBuffer(),{status:r.status,headers:r.headers})
- }catch(e){throw Error(controller.signal.aborted?'连接超时，请重试':'网络连接失败，请重试')}
- finally{clearTimeout(timer)}
+async function limited(url,options={},ms=30000){
+ const rpc=url.includes('/rpc/'),read=rpc&&options.body==='{}',safe=read||!options.method
+ const stage=rpc?(read?'读取手账':'保存手账'):url.includes('/auth/')?(url.includes('refresh_token')?'刷新登录状态':url.includes('signup')?'注册账号':'验证账号'):url.includes('core.txt')?'下载手账界面':'加载截图识别组件'
+ for(let i=0;i<(safe?2:1);i++){
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),safe&&!i?Math.min(ms,12000):ms)
+  try{
+   const r=await fetch(url,{...options,signal:controller.signal})
+   if(!safe||i||![408,502,503,504].includes(r.status)){
+    const data=await r.arrayBuffer()
+    return new Response(r.status===204?null:data,{status:r.status,headers:r.headers})
+   }
+  }catch(e){
+   if(!safe||i)throw Error(stage+(controller.signal.aborted?'超时':'时网络中断')+(rpc&&!read?'，请检查同步状态':'，请重试'))
+  }finally{clearTimeout(timer)}
+  progress(stage+'较慢，正在自动重试…')
+  await new Promise(resolve=>setTimeout(resolve,650))
+ }
 }
 const api='https://bcergvkohcljkwfdnvxq.supabase.co',pub='sb_publishable_Dd6lSSvXzZgT8DT8pyAvfA_g4BMJPtv',sessionName='aevum.session'
 let session=JSON.parse(sessionStorage.getItem(sessionName)||'null')
@@ -35,8 +45,9 @@ async function journalRPC(body){
 }
 async function enterJournal(t){
  session=t
+ sessionStorage.setItem(sessionName,JSON.stringify(t))
  progress('正在同步手账…');const r=await journalRPC({})
- if(!r.ok)throw Error('登录已过期或账号无权访问')
+ if(!r.ok)throw Error([401,403].includes(r.status)?'登录已过期或账号无权访问':'读取手账失败（'+r.status+'），请稍后重试')
  const {bundle,record}=await r.json()
  const key=await crypto.subtle.importKey('raw',Uint8Array.from(bundle.match(/../g),x=>parseInt(x,16)),'AES-GCM',false,['decrypt'])
  progress('正在打开手账…')
@@ -69,11 +80,20 @@ async function login(action){
  if(!x.access_token){msg.textContent='请先在邮件中确认邮箱，再回到本页登录。';return}
  await enterJournal(x)
  }else await enterJournal(await requestAuth('token?grant_type=password',{email,password}))
- }catch(e){progress(e.message)}finally{form.querySelectorAll('button').forEach(b=>b.disabled=false)}
+ }catch(e){progress(e.message);if(session&&!document.getElementById('again')){const btn=document.createElement('button');btn.id='again';btn.type='button';btn.textContent='重新连接';btn.onclick=()=>location.reload();form.append(btn)}}finally{form.querySelectorAll('button').forEach(b=>b.disabled=false)}
 }
 f.onsubmit=e=>{e.preventDefault();login('login')}
 register.onclick=()=>{if(f.reportValidity())login('signup')}
 if(location.hash.includes('access_token'))history.replaceState(null,'',location.pathname)
-if(session)enterJournal(session).catch(e=>progress(e.message))
+if(session){
+ form.querySelectorAll('button').forEach(b=>b.disabled=true)
+ enterJournal(session).catch(e=>{
+  progress(e.message)
+  form.querySelectorAll('button').forEach(b=>b.disabled=false)
+  const retry=document.createElement('button')
+  retry.id='again';retry.type='button';retry.textContent='重新连接';retry.onclick=()=>location.reload()
+  form.append(retry)
+ })
+}
 })()
 </script></html>
