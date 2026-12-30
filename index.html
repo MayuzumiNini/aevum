@@ -41,7 +41,7 @@ async function enterJournal(t){
  const key=await crypto.subtle.importKey('raw',Uint8Array.from(bundle.match(/../g),x=>parseInt(x,16)),'AES-GCM',false,['decrypt'])
  progress('正在打开手账…')
  const decode=async buf=>new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12)))
- const asset=await limited('./core.txt')
+ const asset=await limited('./core.txt?v=20261230-2',{cache:'no-store'})
  if(!asset.ok)throw Error('手账文件暂不可用，请稍后重试')
  const html=await decode(Uint8Array.from(atob(await asset.text()),x=>x.charCodeAt(0)))
  window.loadOCRAssets=async()=>{
