@@ -123,22 +123,37 @@ function applyDusk(source){
  const sumM=parts.reduce((z,[,k])=>z+Number(x.stages[k]),0)
  const rail=parts.map(([,k,c])=>`<i style="flex:${Number(x.stages[k])};background:${c}"></i>`).join('')
  const labels=parts.map(([n,k,c])=>`<span style="--tone:${c}">${n}　${Number(x.stages[k])} 分<small>${Math.round(100*x.stages[k]/sumM)}%</small></span>`).join('')
+ const rows=Array.isArray(x.sleep_intervals)?x.sleep_intervals.filter(z=>Array.isArray(z)&&z.length===3&&z.every(Number.isFinite)&&z[2]>z[1]&&[1,2,3,4,5].includes(z[0])).sort((a,b)=>a[1]-b[1]):[]
+ let detail=''
+ if(rows.length){
+ const lo=rows[0][1],hi=Math.max(...rows.map(z=>z[2])),pos=t=>100*(t-lo)/(hi-lo)
+ const tracks=[[2,'清醒','var(--sWake)'],[5,'REM','var(--sRem)'],[3,'核心','var(--sCore)'],[4,'深睡','var(--sDeep)']]
+ if(rows.some(z=>z[0]===1))tracks.push([1,'未分期','#a3aabe'])
+ const tm=t=>clock(Math.round(t/60)),pct=t=>pos(t)+'%'
+ const links=rows.map(([k,s,e],i)=>{
+ const next=rows[i+1];if(!next||Math.abs(e-next[1])>1)return ''
+ const a=tracks.findIndex(q=>q[0]===k),b=tracks.findIndex(q=>q[0]===next[0])
+ return `<i style="left:${pct(e)};top:${19+Math.min(a,b)*39}px;height:${39*Math.abs(a-b)}px"></i>`
+ }).join('')
+ const lines=tracks.map(([k,n,c])=>`<div class="phaseLine" style="--phase:${c}"><span>${n}</span>`+rows.filter(r=>r[0]===k).map(([,s,e])=>{
+ const tip=n+'　'+tm(s)+' – '+tm(e)+'　'+(e-s<60?(e-s)+' 秒':Math.round((e-s)/60)+' 分钟')
+ const show="this.closest('.som').querySelector('.phaseRead').textContent=this.title"
+ return `<i role="button" tabindex="0" aria-label="${tip}" title="${tip}" onfocus="${show}" onmouseenter="${show}" onclick="${show}" style="left:${pct(s)};width:${100*(e-s)/(hi-lo)}%"></i>`
+ }).join('')+'</div>').join('')
+ const axis=[0,1,2,3,4].map(i=>`<small style="left:${25*i}%;transform:translateX(-${25*i}%)">${tm(lo+(hi-lo)*i/4)}</small>`).join('')
+ const totals=tracks.map(([k,n,c])=>{
+ const sec=rows.reduce((v,[type,s,e])=>v+(type===k?e-s:0),0)
+ return `<span style="--tone:${c}">${n}　${sec?Math.round(sec/60)+' 分':'—'}<small>${sec?Math.round(100*sec/(hi-lo))+'%':''}</small></span>`
+ }).join('')
+ detail=`<div class="phaseZoom"><button onclick="let q=this.parentNode.nextElementSibling.firstElementChild;let z=q.classList.toggle('expanded');this.textContent=z?'收起':'放大时段'">放大时段</button></div><div class="phaseScroll"><div class="phaseChart">${links+lines+axis}</div></div><div class="phaseRead">点选色块查看时段 · 占比按入睡至醒来计算</div><div class="somParts">${totals}</div>`
+ }else detail=sumM?`<div class="somRail">${rail}</div><div class="somParts">${labels}</div><small>仅有分期汇总</small>`:'<p>暂无分期数据</p>'
  const multi=new Set(a.map(cutoff)).size>1
  requestAnimationFrame(()=>{const e=document.querySelector('.somPlot [aria-pressed=true]');if(e){let s=e.closest('.healthScroll');if(!s.scrollLeft)s.scrollLeft=e.getBoundingClientRect().left-s.getBoundingClientRect().left-s.clientWidth/2+e.offsetWidth/2}})
  return `<section class="nightCard som"><div class="somTop"><div><h2>入睡与醒来</h2><small>${multi?'按当晚目标':'目标 '+clock(target)} · 柱内为睡眠时长</small></div><div class="somKeys"><span class="somHit">达标</span><span class="somNear">晚 1–15 分钟</span><span class="somLate">晚超 15 分钟</span></div></div><div class="healthScroll"><div class="somPlot" style="min-width:${a.length===7?245:a.length*68}px">${ticks}${multi?'':`<div class="somGuide somTarget" style="top:${y(target)};height:${1500/(high-low)}%"><span>${clock(target)}</span></div>`}${cols}</div></div></section>
- <section class="nightCard som" style="margin-top:16px"><div class="somTop"><h2>${shortDay(x.d)}　睡眠分期</h2><small>${clock(x.bed)} 入睡 · ${delta===0?'准时':(delta>0?'晚了':'提前')+Math.abs(delta)+' 分钟'}　${x.wake?esc(x.wake)+' 醒来':''}　<span style="white-space:nowrap">睡眠 ${durationText(x.mins)}</span></small></div>${sumM?`<div class="somRail">${rail}</div><div class="somParts">${labels}</div>`:'<p>暂无分期数据</p>'}</section>`
+ <section class="nightCard som" style="margin-top:16px"><div class="somTop"><h2>${shortDay(x.d)}　睡眠分期</h2><small>${clock(x.bed)} 入睡 · ${delta===0?'准时':(delta>0?'晚了':'提前')+Math.abs(delta)+' 分钟'}　${x.wake?esc(x.wake)+' 醒来':''}　<span style="white-space:nowrap">睡眠 ${durationText(x.mins)}</span></small></div>${detail}</section>`
 }
 
- const style=`html[data-lake=day] #horizon{--ridge0:#bb8e80;--ridge1:#a1746d;--ridge2:#835e60;--ridge3:#654750;--ridge4:#443039;--sun:#ffe5be;--stars:0;background:radial-gradient(ellipse at 22% 40%,#ffdfbb,transparent 55%),linear-gradient(160deg,#bc9b91,#eeb797 46%,#ac7372 72%,#563a4b)}
-html[data-lake=night] #horizon{--ridge0:#454d60;--ridge1:#343847;--ridge2:#262736;--ridge3:#1c1d29;--ridge4:#12121c;--stars:1;--sun:#c4cde5;background:linear-gradient(165deg,#37445a,#657289 38%,#9e8892 64%,#322b39)}
-html[data-lake=day]{--sheet:linear-gradient(155deg,#62453eb0,#432932af 55%,#301e29ad);--pane:linear-gradient(140deg,#3d282321,#2f172c42);--hair:#fff1e50f;--glint:#ffece478;--shade:#37192233;--lineInk:white;--gridInk:#ffffff26;--barInk:#ffefe5aa;--stage1:#a1bdea;--stage2:#c0d8ef;--stage3:#e1f4fc;--popup:#49383afc}
-html[data-lake=night]{--sheet:linear-gradient(150deg,#34394599,#161722b8 64%,#11111caa);--pane:linear-gradient(135deg,#14172721,#13142150);--glint:#ffffff36;--hair:#ffffff0a}
-html[data-lake] body main .wrap,html[data-lake] body aside{--diffuse:blur(38px) saturate(.8);color:white;border-radius:30px}
-html[data-lake] body main .wrap #view :is(.panel,.kpis,.headline,.nightCard,.stageRow){border-radius:22px}
-html[data-lake] body main .wrap #view .mist .arc .shine{stroke:white;filter:drop-shadow(0 0 4px #ffffff90)}
-html[data-lake] .wrap h1{font-weight:500;letter-spacing:-.035em}
-html[data-lake] body main .wrap #view .seg>button.on:not(.check),html[data-lake] body aside button.on{background:#ffffff30!important;color:white!important;box-shadow:inset 0 1px #fff2}
-.somTop,.somKeys,.somParts{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+ const style=`.somTop,.somKeys,.somParts{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .somTop h2{font-size:18px;font-weight:500;margin:0}.somTop small,.somKeys{font-size:13px;color:#ffffffdb}
 .somKeys span:before,.somParts span:before{content:"";display:inline-block;background:var(--tone);width:8px;height:8px;border-radius:50%;margin-right:6px}
 .somHit{--tone:#a1f7d5}.somNear{--tone:#ffda89}.somLate{--tone:#ffacb6}
@@ -154,12 +169,32 @@ html body main .wrap #view .somPlot button b{font-size:17px;font-weight:600;colo
 .somPlot button u{text-decoration:none;margin-top:4px}.somPlot button span{top:calc(100% + 13px)}.somPlot button[aria-pressed=true] span{border-bottom:2px solid;padding-bottom:4px}
 .somRail{display:flex;gap:2px;height:12px;overflow:hidden;border-radius:9px;margin:22px 0 14px}.somParts span{font-size:14px}.somParts small{margin-left:8px}
 @media(max-width:760px){html[data-lake] body main .wrap,html[data-lake] body aside{border-radius:19px}.somPlot{margin-left:41px;margin-right:0;height:290px}.somPlot button>*,.somGuide span{font-size:10px}.somGuide span{right:calc(100% + 3px)}html body main .wrap #view .somPlot button b{font-size:11px}.somKeys{font-size:11px}.nightCard.som{padding:16px 9px}.somParts span{font-size:12px}.somParts small{display:block;margin-left:14px}.somPlot button i{width:89%}}
-@media(prefers-reduced-transparency:reduce){html[data-lake=day]{--sheet:#654a49}html[data-lake=night]{--sheet:#252837}}
-@media(max-width:380px){html body main .wrap #view .somPlot button b{font-size:10px}.somPlot button i{font-size:9px}.somPlot button span{font-size:9px}}
-html[data-lake=day] body main .wrap,html[data-lake=day] body aside{--sheet:linear-gradient(150deg,#715449a6,#502f39a3 56%,#36252da1)}
+html[data-lake=day]{--sheet:linear-gradient(125deg,#ffffff26,#fafdff0a 55%,#ffffff13);--pane:linear-gradient(145deg,#ffffff2b,#ffffff10);--hair:#ffffff3d;--glint:#ffffffa1;--shade:#1a3a5410;--sText:#16364b;--sGrid:#24496524;--sBar:linear-gradient(#44738cce,#7196afa3);--sPick:linear-gradient(#183e58,#4d7898);--sDeep:#324b96;--sCore:#458ad0;--sRem:#228f9f;--sWake:#d46558}
+html[data-lake=night]{--sheet:linear-gradient(130deg,#a6caff12,#12203233);--pane:linear-gradient(150deg,#cfddff0e,#020b1a15);--hair:#ffffff21;--glint:#ffffff54;--shade:#0a132522;--sText:#fff;--sGrid:#ffffff25;--sBar:linear-gradient(#daeaff52,#afcdf935);--sPick:linear-gradient(#fafcff,#cfdfff);--sDeep:#8798ff;--sCore:#85c5ff;--sRem:#7ce5e3;--sWake:#ffad9c}
+html[data-lake] body main .wrap,html[data-lake] body aside{--diffuse:blur(16px) saturate(117%);box-shadow:inset 0 1px 0 #ffffff25,0 14px 48px var(--shade);border-radius:26px}
+html[data-lake] body main .wrap #view :is(.panel,.kpis,.headline,.nightCard,.stageRow){border-radius:21px;box-shadow:inset 0 1px #ffffff19}
+html[data-lake=day] .somHit{--tone:#076552}html[data-lake=day] .somNear{--tone:#894700}html[data-lake=day] .somLate{--tone:#a32d44}
+.somTop small,.somKeys,.somPlot button span,.somPlot button u{color:var(--sText)!important}
+.somGuide{border-color:var(--sGrid)}.somGuide span{color:var(--sText)}.somTarget{border-color:#349d87;background:#52af9320}.somTarget span{color:#defef5}
+html body main .wrap #view .somPlot button b{text-shadow:none}
+.somPlot button i{background:var(--sBar);color:white!important}.somPlot button[aria-pressed=true] i{background:var(--sPick)}
+html[data-lake=night] .somPlot button[aria-pressed=true] i{color:#18304a!important}
+html body main .wrap #view .somPlot button[aria-pressed=true]{background:#ffffff24!important}
+.phaseChart{margin:22px 5px 38px 60px;position:relative;font-variant-numeric:tabular-nums}
+.phaseLine{height:39px;border-bottom:1px solid var(--sGrid);position:relative}
+.phaseLine>span{position:absolute;right:calc(100% + 12px);line-height:39px;font-size:13px;white-space:nowrap}
+.phaseLine i{position:absolute;top:7px;height:25px;border-radius:5px;min-width:1px;background:var(--phase);box-shadow:inset 0 1px #ffffff60;cursor:pointer}
+.phaseLine i:hover,.phaseLine i:focus{outline:2px solid var(--sText);z-index:3}
+.phaseChart>small{position:absolute;top:calc(100% + 6px);font-size:12px}
+.phaseChart>i{position:absolute;background:var(--sGrid);width:3px;transform:translateX(-1.5px)}
+.phaseRead{font-size:13px;min-height:22px;margin:12px 0;color:var(--sText)}
+@media(max-width:760px){.phaseChart{margin-left:40px}.phaseLine>span{right:calc(100% + 5px);font-size:11px}.phaseChart>small{font-size:10px}.somParts{display:grid;grid-template-columns:1fr 1fr}.somParts small{display:inline;margin-left:6px}html[data-lake] body main .wrap,html[data-lake] body aside{border-radius:18px}}
+@media(prefers-reduced-transparency:reduce){html[data-lake=day]{--sheet:#f4f3ef}html[data-lake=night]{--sheet:#262937}}
+.phaseLine i{min-width:2px}.phaseLine i:after{content:"";position:absolute;inset:-4px 0}.phaseChart>i{pointer-events:none}
+.phaseScroll{overflow-x:auto}.phaseChart.expanded{min-width:1400px;margin-right:16px}.phaseZoom{text-align:right;margin:8px 0 -10px}.phaseZoom button{font-size:12px}.phaseRead{margin-top:0}
 `
  return (source.slice(0,start)+sleepGlass.toString()+'\n'+source.slice(end))
- .replace(/<style>([\s\S]*?)<\/style>/,(_,rules)=>'<style>'+rules.replaceAll('[data-lake=day]','[data-lake=legacy]').replaceAll('[data-lake=night]','[data-lake]')+style+'</style>')
+ .replace(/<style>([\s\S]*?)<\/style>/,(_,rules)=>'<style>'+rules+style+'</style>')
  .replace('let trendDays=30','let trendDays=7')
 }
 </script></html>
