@@ -112,7 +112,7 @@ function applyDusk(source){
  const y=n=>100*(n-low)/(high-low)+'%'
  const target=cutoff(x),delta=x.bed-target
  let ticks=''
- for(let k=low;k<=high;k+=120)if(Math.abs(k-target)>37)ticks+='<div class="somGuide" style="top:'+y(k)+'"><span>'+clock(k)+'</span></div>'
+ for(let k=low;k<=high;k+=120)if(Math.abs(k-target)*290/(high-low)>19)ticks+='<div class="somGuide" style="top:'+y(k)+'"><span>'+clock(k)+'</span></div>'
  const cols=data.map(({v,t,w})=>{
  const on=x.d===v.d,d=t-cutoff(v),label=shortDay(v.d),tone=d<=0?'somHit':d<=15?'somNear':'somLate'
  const len=v.mins?Math.floor(v.mins/60)+':'+String(v.mins%60).padStart(2,'0'):''
@@ -192,6 +192,8 @@ html body main .wrap #view .somPlot button[aria-pressed=true]{background:#ffffff
 @media(prefers-reduced-transparency:reduce){html[data-lake=day]{--sheet:#f4f3ef}html[data-lake=night]{--sheet:#262937}}
 .phaseLine i{min-width:2px}.phaseLine i:after{content:"";position:absolute;inset:-4px 0}.phaseChart>i{pointer-events:none}
 .phaseScroll{overflow-x:auto}.phaseChart.expanded{min-width:1400px;margin-right:16px}.phaseZoom{text-align:right;margin:8px 0 -10px}.phaseZoom button{font-size:12px}.phaseRead{margin-top:0}
+html[data-lake] body main .wrap #view .somPlot .somTarget span{color:#07493f!important;background:#d3faeb!important;font-weight:700!important;line-height:16px;padding:1px 3px;text-shadow:none!important;white-space:nowrap;box-shadow:inset 0 0 0 1px #1a806d38}
+html[data-lake] .somPlot .somGuide:not(.somTarget) span{line-height:14px}
 `
  return (source.slice(0,start)+sleepGlass.toString()+'\n'+source.slice(end))
  .replace(/<style>([\s\S]*?)<\/style>/,(_,rules)=>'<style>'+rules+style+'</style>')
