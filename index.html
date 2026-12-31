@@ -194,6 +194,37 @@ html body main .wrap #view .somPlot button[aria-pressed=true]{background:#ffffff
 .phaseScroll{overflow-x:auto}.phaseChart.expanded{min-width:1400px;margin-right:16px}.phaseZoom{text-align:right;margin:8px 0 -10px}.phaseZoom button{font-size:12px}.phaseRead{margin-top:0}
 html[data-lake] body main .wrap #view .somPlot .somTarget span{color:#07493f!important;background:#d3faeb!important;font-weight:700!important;line-height:16px;padding:1px 3px;text-shadow:none!important;white-space:nowrap;box-shadow:inset 0 0 0 1px #1a806d38}
 html[data-lake] .somPlot .somGuide:not(.somTarget) span{line-height:14px}
+
+/* Clear glass. Leave the horizon and custom wallpapers untouched. */
+@media not all and (prefers-reduced-transparency:reduce){
+html[data-lake=day]{
+ --film:linear-gradient(115deg,#ffffff19,transparent 24%,#ffffff05 68%,#fff1);
+ --lens:radial-gradient(ellipse 78% 175% at 7% -82%,#ffffff42,transparent 85%),linear-gradient(125deg,#ffffff0a 20%,#fff2 36%,#ffffff04 52%,#669eca0a 82%,#fff2);
+ --glassRim:#ffffff79;--spark:#ffffffde;--refract:#ffffff64;--depth:#20446620;--shadowGlass:#14375217;--pill:#ffffff46;
+}
+html[data-lake=night]{
+ --film:linear-gradient(115deg,#b6d9ff0c,#07152b15 46%,#08112a19);
+ --lens:radial-gradient(ellipse 76% 165% at 12% -75%,#dcf3ff2e,transparent 86%),linear-gradient(125deg,#eaf6ff04 20%,#ebf6ff0e 36%,#ffffff02 52%,#0610230a 80%,#ddefff0a);
+ --glassRim:#dff4ff42;--spark:#f2fbff93;--refract:#c7eaff33;--depth:#07102640;--shadowGlass:#030e222b;--pill:#f3faff24;
+}
+html[data-lake] body main .wrap,html[data-lake] body aside{
+ --sheet:var(--film);--diffuse:blur(5px) saturate(112%);
+ border:1px solid var(--glassRim);border-top-color:var(--spark)!important;border-left-color:var(--spark)!important;
+ box-shadow:inset 1px 1px 1px #ffffff37,inset -1px -1px 1px var(--refract),inset 0 -4px 9px var(--depth),0 2px 4px var(--shadowGlass),0 18px 48px var(--shadowGlass)
+}
+html[data-lake] body aside{--sheet:var(--lens);--diffuse:blur(10px) saturate(120%)}
+html[data-lake] body main .wrap #view :is(.panel,.kpis,.headline,.nightCard,.stageRow):not(.mist){
+ --pane:var(--lens);border:1px solid var(--glassRim);border-top-color:var(--spark)!important;
+ box-shadow:inset 1px 0 1px var(--refract),inset 0 -1px 1px var(--refract),inset -1px -2px 5px var(--depth),0 1px 2px var(--shadowGlass),0 9px 25px -7px var(--shadowGlass);
+ -webkit-backdrop-filter:blur(8px) saturate(114%);backdrop-filter:blur(8px) saturate(114%)
+}
+html[data-lake] body main .wrap #view :is(.panel,.kpis,.headline,.nightCard,.stageRow) .panel{backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+html[data-lake] body main .wrap .seg,html[data-lake] body aside button.on:not(.word),html[data-lake] body main .wrap .datebar{
+ background:var(--lens)!important;box-shadow:inset 0 1px var(--spark),inset 0 -1px var(--refract),0 3px 10px var(--shadowGlass);border-radius:28px
+}
+html[data-lake] body main .wrap #view .seg>button.on:not(.check){background:var(--pill)!important;box-shadow:inset 0 1px 2px var(--spark),0 2px 6px var(--shadowGlass);color:var(--sText)!important}
+html[data-lake] .somPlot button i{box-shadow:inset 0 1px 2px var(--spark),inset 2px 0 5px #fff3,0 3px 8px var(--depth)}
+}
 `
  return (source.slice(0,start)+sleepGlass.toString()+'\n'+source.slice(end))
  .replace(/<style>([\s\S]*?)<\/style>/,(_,rules)=>'<style>'+rules+style+'</style>')
