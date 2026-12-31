@@ -69,7 +69,7 @@ async function enterJournal(t){
  localStorage.setItem('aevum2027.v1',JSON.stringify(record.data));localStorage.setItem('aevum2027.v1.rev',record.rev)
  }
  window.callJournal=journalRPC
- document.open();document.write(html);document.close()
+ document.open();document.write(applyDusk(html));document.close()
 }
 async function login(action){
  progress('正在验证账号…');form.querySelectorAll('button').forEach(b=>b.disabled=true)
@@ -96,4 +96,70 @@ if(session){
  })
 }
 })()
+function applyDusk(source){
+ const start=source.indexOf('function sleepGlass('),end=source.indexOf('function trainingView(',start)
+ if(start<0||end<start)return source
+ function sleepGlass(a,x){
+ const data=a.map(v=>{
+  let t=v.bed,w=null
+  if(t!=null&&/^\d{1,2}:\d\d$/.test(v.wake)){
+   const [h,m]=v.wake.split(':').map(Number);w=h*60+m
+   if(w<t)w+=1440
+  }
+  return {v,t,w}
+ })
+ const low=Math.min(-120,...data.map(o=>Math.floor(((o.t??0)-45)/120)*120)),high=Math.max(720,...data.map(o=>Math.ceil(((o.w??o.t??0)+35)/120)*120))
+ const y=n=>100*(n-low)/(high-low)+'%'
+ const target=cutoff(x),delta=x.bed-target
+ let ticks=''
+ for(let k=low;k<=high;k+=120)if(Math.abs(k-target)>37)ticks+='<div class="somGuide" style="top:'+y(k)+'"><span>'+clock(k)+'</span></div>'
+ const cols=data.map(({v,t,w})=>{
+ const on=x.d===v.d,d=t-cutoff(v),label=shortDay(v.d),tone=d<=0?'somHit':d<=15?'somNear':'somLate'
+ const len=v.mins?Math.floor(v.mins/60)+':'+String(v.mins%60).padStart(2,'0'):''
+ const bar=w==null?'':`<i style="top:${y(t)};height:${100*(w-t)/(high-low)}%">${len}</i><u style="top:${y(w)}">${clock(w)}</u>`
+ return `<button class="${tone}" aria-pressed="${on}" data-day="${esc(v.d)}" ${t==null?'disabled':'onclick="selectHealth(this.dataset.day)"'} aria-label="${label} ${t==null?'无记录':clock(t)+'入睡，'+(d<=0?'达标':d<=15?'快达标':'未达标')+'，睡眠'+len}">${t==null?'—':`<b style="top:${y(t)};margin-top:${d>0&&d<65?-12:0}px">${clock(t)}</b>${bar}`}<span>${label}</span></button>`
+ }).join('')
+ const parts=[['深睡',4,'#95afff'],['核心',3,'#b5d9ff'],['REM',5,'#95f2e8'],['未分期',1,'#dfd4ef']].filter(([,k])=>x.stages?.[k]>0)
+ const sumM=parts.reduce((z,[,k])=>z+Number(x.stages[k]),0)
+ const rail=parts.map(([,k,c])=>`<i style="flex:${Number(x.stages[k])};background:${c}"></i>`).join('')
+ const labels=parts.map(([n,k,c])=>`<span style="--tone:${c}">${n}　${Number(x.stages[k])} 分<small>${Math.round(100*x.stages[k]/sumM)}%</small></span>`).join('')
+ const multi=new Set(a.map(cutoff)).size>1
+ requestAnimationFrame(()=>{const e=document.querySelector('.somPlot [aria-pressed=true]');if(e){let s=e.closest('.healthScroll');if(!s.scrollLeft)s.scrollLeft=e.getBoundingClientRect().left-s.getBoundingClientRect().left-s.clientWidth/2+e.offsetWidth/2}})
+ return `<section class="nightCard som"><div class="somTop"><div><h2>入睡与醒来</h2><small>${multi?'按当晚目标':'目标 '+clock(target)} · 柱内为睡眠时长</small></div><div class="somKeys"><span class="somHit">达标</span><span class="somNear">晚 1–15 分钟</span><span class="somLate">晚超 15 分钟</span></div></div><div class="healthScroll"><div class="somPlot" style="min-width:${a.length===7?245:a.length*68}px">${ticks}${multi?'':`<div class="somGuide somTarget" style="top:${y(target)};height:${1500/(high-low)}%"><span>${clock(target)}</span></div>`}${cols}</div></div></section>
+ <section class="nightCard som" style="margin-top:16px"><div class="somTop"><h2>${shortDay(x.d)}　睡眠分期</h2><small>${clock(x.bed)} 入睡 · ${delta===0?'准时':(delta>0?'晚了':'提前')+Math.abs(delta)+' 分钟'}　${x.wake?esc(x.wake)+' 醒来':''}　<span style="white-space:nowrap">睡眠 ${durationText(x.mins)}</span></small></div>${sumM?`<div class="somRail">${rail}</div><div class="somParts">${labels}</div>`:'<p>暂无分期数据</p>'}</section>`
+}
+
+ const style=`html[data-lake=day] #horizon{--ridge0:#bb8e80;--ridge1:#a1746d;--ridge2:#835e60;--ridge3:#654750;--ridge4:#443039;--sun:#ffe5be;--stars:0;background:radial-gradient(ellipse at 22% 40%,#ffdfbb,transparent 55%),linear-gradient(160deg,#bc9b91,#eeb797 46%,#ac7372 72%,#563a4b)}
+html[data-lake=night] #horizon{--ridge0:#454d60;--ridge1:#343847;--ridge2:#262736;--ridge3:#1c1d29;--ridge4:#12121c;--stars:1;--sun:#c4cde5;background:linear-gradient(165deg,#37445a,#657289 38%,#9e8892 64%,#322b39)}
+html[data-lake=day]{--sheet:linear-gradient(155deg,#62453eb0,#432932af 55%,#301e29ad);--pane:linear-gradient(140deg,#3d282321,#2f172c42);--hair:#fff1e50f;--glint:#ffece478;--shade:#37192233;--lineInk:white;--gridInk:#ffffff26;--barInk:#ffefe5aa;--stage1:#a1bdea;--stage2:#c0d8ef;--stage3:#e1f4fc;--popup:#49383afc}
+html[data-lake=night]{--sheet:linear-gradient(150deg,#34394599,#161722b8 64%,#11111caa);--pane:linear-gradient(135deg,#14172721,#13142150);--glint:#ffffff36;--hair:#ffffff0a}
+html[data-lake] body main .wrap,html[data-lake] body aside{--diffuse:blur(38px) saturate(.8);color:white;border-radius:30px}
+html[data-lake] body main .wrap #view :is(.panel,.kpis,.headline,.nightCard,.stageRow){border-radius:22px}
+html[data-lake] body main .wrap #view .mist .arc .shine{stroke:white;filter:drop-shadow(0 0 4px #ffffff90)}
+html[data-lake] .wrap h1{font-weight:500;letter-spacing:-.035em}
+html[data-lake] body main .wrap #view .seg>button.on:not(.check),html[data-lake] body aside button.on{background:#ffffff30!important;color:white!important;box-shadow:inset 0 1px #fff2}
+.somTop,.somKeys,.somParts{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.somTop h2{font-size:18px;font-weight:500;margin:0}.somTop small,.somKeys{font-size:13px;color:#ffffffdb}
+.somKeys span:before,.somParts span:before{content:"";display:inline-block;background:var(--tone);width:8px;height:8px;border-radius:50%;margin-right:6px}
+.somHit{--tone:#a1f7d5}.somNear{--tone:#ffda89}.somLate{--tone:#ffacb6}
+.somPlot{display:flex;position:relative;height:320px;margin:34px 6px 44px 62px;font-variant-numeric:tabular-nums}
+.somGuide{position:absolute;width:100%;border-top:1px solid #fff2;pointer-events:none}.somGuide span{position:absolute;right:calc(100% + 10px);transform:translateY(-50%);font-size:12px;color:#fffd}
+.somTarget{border-top:1px dashed #acf9d5aa;background:#acf9d51c}.somTarget span{color:#a1f7d5;background:#254d45;border-radius:6px;padding:1px 4px}
+html body main .wrap #view .somPlot button{display:block!important;position:relative;min-width:0;flex:1;height:100%;padding:0!important;background:none!important;border:0;border-radius:12px;color:white;overflow:visible}
+html body main .wrap #view .somPlot button:is([aria-pressed=true],:hover){background:#ffffff12!important}
+.somPlot button>*{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font:13px system-ui}
+html body main .wrap #view .somPlot button b{font-size:17px;font-weight:600;color:var(--tone)!important;transform:translate(-50%,-118%);text-shadow:0 1px 5px #2316208a}
+.somPlot button i{width:min(78%,55px);border-radius:28px;display:grid;place-items:center;background:linear-gradient(#d3e6ff50,#b1d4ff33);box-shadow:inset 0 1px 1px #ffffff5e}
+.somPlot button[aria-pressed=true] i{background:linear-gradient(#ffffffed,#d9e6ffd9);color:#28374b;text-shadow:none}
+.somPlot button u{text-decoration:none;margin-top:4px}.somPlot button span{top:calc(100% + 13px)}.somPlot button[aria-pressed=true] span{border-bottom:2px solid;padding-bottom:4px}
+.somRail{display:flex;gap:2px;height:12px;overflow:hidden;border-radius:9px;margin:22px 0 14px}.somParts span{font-size:14px}.somParts small{margin-left:8px}
+@media(max-width:760px){html[data-lake] body main .wrap,html[data-lake] body aside{border-radius:19px}.somPlot{margin-left:41px;margin-right:0;height:290px}.somPlot button>*,.somGuide span{font-size:10px}.somGuide span{right:calc(100% + 3px)}html body main .wrap #view .somPlot button b{font-size:11px}.somKeys{font-size:11px}.nightCard.som{padding:16px 9px}.somParts span{font-size:12px}.somParts small{display:block;margin-left:14px}.somPlot button i{width:89%}}
+@media(prefers-reduced-transparency:reduce){html[data-lake=day]{--sheet:#654a49}html[data-lake=night]{--sheet:#252837}}
+@media(max-width:380px){html body main .wrap #view .somPlot button b{font-size:10px}.somPlot button i{font-size:9px}.somPlot button span{font-size:9px}}
+html[data-lake=day] body main .wrap,html[data-lake=day] body aside{--sheet:linear-gradient(150deg,#715449a6,#502f39a3 56%,#36252da1)}
+`
+ return (source.slice(0,start)+sleepGlass.toString()+'\n'+source.slice(end))
+ .replace(/<style>([\s\S]*?)<\/style>/,(_,rules)=>'<style>'+rules.replaceAll('[data-lake=day]','[data-lake=legacy]').replaceAll('[data-lake=night]','[data-lake]')+style+'</style>')
+ .replace('let trendDays=30','let trendDays=7')
+}
 </script></html>
